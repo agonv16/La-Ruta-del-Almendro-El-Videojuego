@@ -1,0 +1,976 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Ruta del Almendro">
+<meta name="theme-color" content="#0a1f14">
+<meta name="format-detection" content="telephone=no">
+<title>La Ruta del Almendro · Lapa Verde</title>
+<style>
+  :root{
+    --selva:#0a1f14; --lila:#b58ad6; --oro:#f2c76e;
+    --tinta:#eef6ec; --rojo:#e0555a; --verde:#57c26b;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;
+    -webkit-touch-callout:none; -webkit-user-select:none; user-select:none;}
+  html,body{margin:0; padding:0; width:100%; height:100%; overflow:hidden;
+    position:fixed; overscroll-behavior:none; touch-action:manipulation;
+    background:#0a1f14; color:var(--tinta);
+    font-family:Georgia, 'Times New Roman', serif;
+    -webkit-text-size-adjust:100%;}
+  #app{position:fixed; inset:0; background:radial-gradient(ellipse at 50% 30%, #12331f 0%, var(--selva) 70%);
+    padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);}
+  #capa{position:relative; width:100%; height:100%;}
+
+  /* --- el mundo --- */
+  #escena{position:absolute; overflow:hidden; border-radius:6px;
+    box-shadow:0 0 0 2px #071510, 0 12px 40px rgba(0,0,0,.5);}
+  canvas{width:100%; height:100%; display:block; touch-action:none;
+    image-rendering:-webkit-optimize-contrast; image-rendering:pixelated;}
+
+  /* --- marcador para pantalla vertical --- */
+  #tablero{position:absolute; display:none; align-items:center; justify-content:space-between;
+    gap:10px; padding:0 14px; font-family:'Courier New', monospace;}
+  body.vertical #tablero{display:flex;}
+  #tablero .grupo{display:flex; align-items:center; gap:6px;}
+  .vida{width:13px; height:13px; border-radius:50%; background:#45b04f; box-shadow:inset 0 -3px 0 rgba(0,0,0,.2);}
+  .vida.ida{background:#2a4433;}
+  #tSem{color:var(--oro); font-weight:700; font-size:16px;}
+  #tInt{font-weight:700; font-size:16px;}
+  #tCap{font-size:10px; color:#9fd6ae; letter-spacing:.06em; text-align:center;
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  #tAviso{position:absolute; left:0; right:0; top:26px; text-align:center; font-size:11px;
+    color:var(--oro); opacity:0; transition:opacity .25s;}
+  #tAviso.ver{opacity:1;}
+
+  /* --- mando táctil --- */
+  #mando{position:absolute; touch-action:none;}
+  .tactil{position:absolute; display:flex; align-items:center; justify-content:center;
+    border:2px solid rgba(255,255,255,.34); background:rgba(10,30,20,.42);
+    color:rgba(255,255,255,.92); border-radius:50%; font-family:'Courier New', monospace;
+    touch-action:none; transition:background .06s, transform .06s;}
+  .tactil.on{background:rgba(87,194,107,.5); transform:scale(.94);}
+  #bSembrar{background:rgba(181,138,214,.3); border-color:rgba(213,182,240,.55);}
+  #bSembrar.on{background:rgba(181,138,214,.62);}
+  .brote{width:52%; height:52%;}
+  body.horizontal .tactil{opacity:.62;}
+  body.horizontal .tactil.on{opacity:1;}
+  @media (pointer:fine){ body.horizontal .tactil{opacity:.3;} }
+
+  #bSon{position:absolute; width:38px; height:38px; border-radius:50%; z-index:16;
+    border:2px solid rgba(255,255,255,.3); background:rgba(10,30,20,.55); color:#fff;
+    font-size:15px; display:flex; align-items:center; justify-content:center; touch-action:manipulation;}
+
+  /* --- fichas de historia: ocupan toda la pantalla --- */
+  #panel{position:fixed; inset:0; z-index:30; display:flex; align-items:center; justify-content:center;
+    padding:calc(env(safe-area-inset-top) + 12px) 14px calc(env(safe-area-inset-bottom) + 12px);
+    background:rgba(5,15,10,.86); -webkit-backdrop-filter:blur(3px); backdrop-filter:blur(3px);}
+  #panel.oculto{display:none;}
+  .ficha{max-width:580px; width:100%; max-height:100%; overflow-y:auto; -webkit-overflow-scrolling:touch;
+    background:linear-gradient(180deg,#123522,#0d2418); border:2px solid var(--lila); border-radius:12px;
+    padding:20px 20px 18px; box-shadow:0 14px 40px rgba(0,0,0,.5);}
+  .ficha.luto{border-color:#7f8f96; background:linear-gradient(180deg,#1b2a2e,#111c20);}
+  .ceja{font-family:'Courier New', monospace; font-size:10.5px; letter-spacing:.2em; color:var(--lila);
+    text-transform:uppercase; margin-bottom:8px; line-height:1.4;}
+  .luto .ceja{color:#9db4bd;}
+  .ficha h1{font-size:clamp(22px,6.4vw,30px); line-height:1.12; margin:0 0 6px; color:var(--oro); font-weight:700;}
+  .ficha h2{font-size:clamp(19px,5.4vw,23px); line-height:1.16; margin:0 0 5px; color:var(--oro);}
+  .luto h2{color:#cfe0e6;}
+  .sub{font-family:'Courier New', monospace; font-size:clamp(11.5px,3.2vw,12.5px); color:#9fd6ae;
+    margin:0 0 12px; letter-spacing:.04em; line-height:1.45;}
+  .luto .sub{color:#93aab2;}
+  .ficha p{font-size:clamp(14px,3.9vw,15.5px); line-height:1.56; margin:0 0 12px; color:#dcead9;}
+  .dato{border-left:3px solid var(--lila); background:rgba(181,138,214,.08); padding:10px 12px;
+    border-radius:0 6px 6px 0; font-size:clamp(13px,3.6vw,14.5px); line-height:1.5;
+    margin:0 0 14px; color:#e9dff5;}
+  .dato b{color:#d9c2f0;}
+  .controles{font-family:'Courier New', monospace; font-size:11.5px; line-height:1.75; color:#9fd6ae;
+    border-top:1px dashed #2e5a40; padding-top:10px; margin-bottom:14px;}
+  .boton{display:block; width:100%; font-family:'Courier New', monospace; font-weight:700;
+    letter-spacing:.12em; font-size:15px; text-transform:uppercase; color:#08170f; background:var(--oro);
+    border:0; border-radius:8px; padding:15px 18px; margin-bottom:10px; cursor:pointer;
+    box-shadow:0 4px 0 #9a7a35; touch-action:manipulation; -webkit-appearance:none;}
+  .boton:active{transform:translateY(3px); box-shadow:0 1px 0 #9a7a35;}
+  .boton.alt{background:var(--lila); box-shadow:0 4px 0 #7a5a99;}
+  .boton.alt:active{box-shadow:0 1px 0 #7a5a99;}
+  .boton:focus-visible{outline:3px solid #fff; outline-offset:2px;}
+  .nota{font-family:'Courier New', monospace; font-size:10.5px; color:#7fae91; line-height:1.5; margin:0;}
+  @media (prefers-reduced-motion:reduce){ .tactil,.boton{transition:none;} }
+</style>
+</head>
+<body>
+<div id="app"><div id="capa">
+  <div id="escena"><canvas id="cv"></canvas></div>
+  <div id="tablero">
+    <div class="grupo" id="tVidas"></div>
+    <div id="tCap"></div>
+    <div class="grupo"><span id="tSem">0</span><span id="tInt">55</span></div>
+    <div id="tAviso"></div>
+  </div>
+  <div id="mando">
+    <div id="bIzq"  class="tactil" data-k="left">◀</div>
+    <div id="bDer"  class="tactil" data-k="right">▶</div>
+    <div id="bSembrar" class="tactil" data-k="plant"><svg class="brote" viewBox="0 0 24 24" fill="none"
+      stroke="#e6d4f5" stroke-width="2.1" stroke-linecap="round"><path d="M12 21V11"/>
+      <path d="M12 13c0-3.3-2.7-6-6-6 0 3.3 2.7 6 6 6z"/><path d="M12 11c0-3.3 2.7-6 6-6 0 3.3-2.7 6-6 6z"/></svg></div>
+    <div id="bSalto" class="tactil" data-k="jump">▲</div>
+  </div>
+  <div id="bSon">🔊</div>
+  <div id="panel"></div>
+</div></div>
+
+<script>
+(()=>{ 'use strict';
+const cv=document.getElementById('cv'), cx=cv.getContext('2d');
+const W=960, H=540; cv.width=W; cv.height=H; cx.imageSmoothingEnabled=false;
+// En vertical acercamos la cámara para que la lapa no quede diminuta,
+// y recortamos por arriba (el cielo) en lugar de por abajo (el suelo).
+let Z=1, VIS_W=W, VIS_H=H, camY=0, vertical=false;
+const escena=document.getElementById('escena'), capa=document.getElementById('capa'),
+      mando=document.getElementById('mando'), tablero=document.getElementById('tablero'),
+      bSon=document.getElementById('bSon');
+function ajustar(){
+  const dw=capa.clientWidth, dh=capa.clientHeight;
+  vertical = dh > dw*1.05;
+  document.body.classList.toggle('vertical',vertical);
+  document.body.classList.toggle('horizontal',!vertical);
+  let cw,ch,cy;
+  if(vertical){
+    cw=dw; ch=cw*9/16;
+    const tope=dh*0.44; if(ch>tope){ ch=tope; cw=ch*16/9; }
+    cy=Math.min(dh*0.05,26);
+    Z=1.35; VIS_W=W/Z; VIS_H=H/Z; camY=SUELO_Y+50-VIS_H;
+  } else {
+    ch=dh; cw=ch*16/9;
+    if(cw>dw){ cw=dw; ch=cw*9/16; }
+    cy=(dh-ch)/2;
+    Z=1; VIS_W=W; VIS_H=H; camY=0;
+  }
+  const cxp=(dw-cw)/2;
+  escena.style.left=cxp+'px'; escena.style.top=cy+'px';
+  escena.style.width=cw+'px'; escena.style.height=ch+'px';
+  if(vertical){
+    tablero.style.left='0px'; tablero.style.top=(cy+ch+8)+'px';
+    tablero.style.width=dw+'px'; tablero.style.height='40px';
+    const my=cy+ch+52;
+    mando.style.left='0px'; mando.style.top=my+'px';
+    mando.style.width=dw+'px'; mando.style.height=Math.max(dh-my,150)+'px';
+  } else {
+    mando.style.left=cxp+'px'; mando.style.top=cy+'px';
+    mando.style.width=cw+'px'; mando.style.height=ch+'px';
+  }
+  colocarBotones(vertical?mando.clientWidth:cw, vertical?mando.clientHeight:ch, vertical);
+  bSon.style.left=(cxp+cw-46)+'px'; bSon.style.top=(cy+8)+'px';
+  medirZonas();
+}
+function colocarBotones(mw,mh,vert){
+  const pon=(el,l,t,d)=>{el.style.left=Math.round(l)+'px'; el.style.top=Math.round(t)+'px';
+    el.style.width=Math.round(d)+'px'; el.style.height=Math.round(d)+'px';
+    el.style.fontSize=Math.round(d*0.34)+'px';};
+  if(vert){
+    // Pulgares abajo: mover a la izquierda, saltar a la derecha y sembrar justo encima de saltar,
+    // para que ningún par de botones quede al alcance del mismo dedo por error.
+    const g=Math.min(mw*0.05,20), d=Math.min(mw*0.20,84), dj=Math.min(mw*0.23,96), dp=d*0.8;
+    const y=Math.max(mh-d-Math.max(g,24), dp+42);
+    pon(BIZQ,g,y,d);
+    pon(BDER,g+d+Math.max(g*0.6,26),y,d);
+    pon(BSALTO,mw-g-dj,y+(d-dj)/2,dj);
+    pon(BSEMBRAR,mw-g-dj/2-dp/2,y-dp-26,dp);
+  } else {
+    const g=14, d=58, dj=68;
+    pon(BIZQ,g,mh-d-14,d);
+    pon(BDER,g+d+26,mh-d-14,d);
+    pon(BSALTO,mw-g-dj,mh-dj-12,dj);
+    pon(BSEMBRAR,mw-g-dj-26-d,mh-d-14,d);
+  }
+}
+const panel=document.getElementById('panel');
+const clamp=(v,a,b)=>v<a?a:v>b?b:v;
+function rngSemilla(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+
+/* ================= SONIDO ================= */
+let actx=null, silencio=false;
+function despertarAudio(){
+  if(!actx){ try{actx=new (window.AudioContext||window.webkitAudioContext)();}catch(e){} }
+  if(actx && actx.state==='suspended') actx.resume();
+}
+function tono(f0,f1,dur,tipo,vol){
+  if(silencio||!actx) return;
+  const t=actx.currentTime, o=actx.createOscillator(), g=actx.createGain();
+  o.type=tipo; o.frequency.setValueAtTime(f0,t);
+  o.frequency.exponentialRampToValueAtTime(Math.max(f1,1),t+dur);
+  g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(0.001,t+dur);
+  o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t+dur);
+}
+const SON={
+  salto:  ()=>tono(300,540,0.12,'square',0.1),
+  aleteo: ()=>tono(240,430,0.1,'triangle',0.13),
+  semilla:()=>tono(880,1350,0.08,'sine',0.1),
+  cavidad:()=>{tono(660,660,0.09,'sine',0.1); setTimeout(()=>tono(990,990,0.14,'sine',0.09),85);},
+  siembra:()=>{tono(523,523,0.1,'square',0.09); setTimeout(()=>tono(784,784,0.13,'square',0.09),90);},
+  piso:   ()=>tono(210,70,0.14,'square',0.14),
+  golpe:  ()=>tono(180,55,0.28,'sawtooth',0.14),
+  caida:  ()=>tono(420,70,0.45,'sawtooth',0.1),
+  meta:   ()=>[523,659,784,1047].forEach((f,i)=>setTimeout(()=>tono(f,f,0.13,'square',0.09),i*95)),
+  adios:  ()=>[784,659,523,392].forEach((f,i)=>setTimeout(()=>tono(f,f,0.5,'sine',0.07),i*380)),
+  error:  ()=>tono(160,140,0.12,'square',0.08)
+};
+function alternarSonido(){ silencio=!silencio; const b=document.getElementById('bSon'); if(b)b.textContent=silencio?'🔇':'🔊'; }
+addEventListener('touchstart',despertarAudio,{passive:true});
+addEventListener('click',despertarAudio,{passive:true});
+addEventListener('keydown',despertarAudio);
+
+/* ================= FÍSICA ================= */
+const SUELO_Y=470;
+const FIS_ADULTA={grav:0.5, vmax:3.1, acc:0.55, salto:-10.3, aleteo:-8.8, planeo:2.0, aleteos:1, pisar:true};
+const FIS_PICHON={grav:0.56, vmax:2.6, acc:0.45, salto:-8.8, aleteo:0,    planeo:1.30, aleteos:0, pisar:false};
+let F=FIS_ADULTA;
+const FRIC=0.78, TERM=11;
+
+/* ================= NUEVE CAPÍTULOS ================= */
+const NIVELES=[
+ /* 0 — PRÓLOGO ------------------------------------------------------------ */
+ { nombre:'PRÓLOGO · MONTEVERDE, DIC. 1988', dens:'Último registro en el bosque nuboso',
+   cieloA:'#d9e2e0', cieloB:'#c3d2c6', lejos:'#4e6f66', medio:'#33544a', copa:'#3d6b52',
+   pasto:'#4b7a5c', tierra:'#3a3227', bruma:'rgba(240,246,244,.52)', nuboso:true,
+   ancho:2400, arboles:1.3, tocones:0,
+   segs:[[0,720],[820,540],[1450,830]],
+   ramas:[[430,362,140],[900,340,130],[1520,332,140],[1830,268,120]],
+   sierras:[], tramperos:[], claros:[],
+   meta:'seco', metaLabel:'ÁRBOL SECO',
+   cierre:{luto:true, ceja:'MONTEVERDE, 1989', titulo:'Y se fue para siempre', sub:'Cinco minutos, y nunca más',
+     cuerpo:'<p>Aquella lapa se quedó unos cinco minutos en el árbol seco y alzó vuelo. Fue el último registro de la especie en Monteverde: en 1989 se dio por desaparecida de esas montañas.</p><p>La lapa verde llegó a ocupar buena parte del territorio costarricense. Para entender a dónde se fueron las lapas hay que retroceder una década más.</p>',
+     boton:'Retroceder a los años 70'} },
+
+ /* 1 — LA TALA ------------------------------------------------------------ */
+ { nombre:'CAP. 1 · EL AUGE DE LA TALA (AÑOS 70)', dens:'Madera comercial · el almendro entre los blancos',
+   cieloA:'#eec98d', cieloB:'#cfc39c', lejos:'#6c7a58', medio:'#4a5a3c', copa:'#41703f',
+   pasto:'#84a055', tierra:'#4e3a26', bruma:'rgba(226,206,172,.38)', humo:true,
+   ancho:4300, arboles:0.45, tocones:0.85, velSierra:1.45,
+   segs:[[0,620],[730,480],[1310,520],[1910,440],[2450,500],[3050,460],[3610,690]],
+   ramas:[[860,352,120],[1430,346,120],[2010,342,110],[2570,346,120],[3160,342,110]],
+   sierras:[[700,640,1010],[1450,1380,1730],[2110,2050,2320],[2620,2540,2900],[3260,3190,3560]],
+   tramperos:[], claros:[420,1600,2700],
+   meta:'refugio', metaLabel:'REFUGIO' },
+
+ /* 2 — 1979: EL ÁRBOL DE VIDA --------------------------------------------- */
+ { nombre:'CAP. 2 · ZONA NORTE, 10 DE MARZO DE 1979', dens:'El hallazgo del árbol de vida',
+   cieloA:'#ffe9b5', cieloB:'#c9e6c2', lejos:'#356f52', medio:'#204a34', copa:'#2f6e42',
+   pasto:'#3f8a46', tierra:'#43301f', bruma:'rgba(225,242,228,.28)',
+   ancho:3900, arboles:0.95, tocones:0.2,
+   segs:[[0,660],[770,520],[1370,560],[2000,460],[2540,540],[3140,640]],
+   ramas:[[570,366,140],[1030,356,130],[1610,360,140],[1860,286,110],[2660,356,130],[3210,350,120]],
+   sierras:[[1660,1600,1910]], tramperos:[], claros:[500,1760,2900],
+   meta:'almendro', metaLabel:'ALMENDRO',
+   cierre:{ceja:'ZONA NORTE, 1979', titulo:'Bajo dos sombrillas', sub:'Cuando una especie animal depende de una vegetal',
+     cuerpo:'<p>Encontraste el almendro de montaña. Le dicen árbol de vida porque bajo su copa cuelga una cadena alimenticia entera: animales terrestres y aéreos que dependen de él y que a su vez dispersan sus semillas. En sus cavidades anida la lapa verde.</p><div class="dato">La lapa y el almendro funcionan como dos sombrillas superpuestas. Cuando una especie animal depende de una especie vegetal, hay que salvar a las dos — proteger al ave sin proteger al árbol no funciona.</div>',
+     boton:'Continuar'} },
+
+ /* 3 — LA BÚSQUEDA DE NIDOS ----------------------------------------------- */
+ { nombre:'CAP. 3 · LA BÚSQUEDA DE NIDOS', dens:'Nace el trabajo sistemático con la especie',
+   cieloA:'#cfe6ef', cieloB:'#d6e9c6', lejos:'#3a7457', medio:'#245239', copa:'#2f6e42',
+   pasto:'#4d9450', tierra:'#4a3524', bruma:'rgba(230,240,235,.24)',
+   ancho:4500, arboles:1.0, tocones:0.2,
+   segs:[[0,600],[710,500],[1300,540],[1930,440],[2480,520],[3090,460],[3650,760]],
+   ramas:[[830,352,130],[1265,372,95],[1410,272,110],[1990,346,120],[2425,366,95],[2570,266,110],
+          [3160,346,120],[3565,372,95],[3710,272,110]],
+   cavidades:[[1465,236],[2625,230],[3765,236]],
+   sierras:[[910,850,1190]], tramperos:[[2210,2150,2460]], claros:[420,1700,3000],
+   meta:'almendro', metaLabel:'NIDO' },
+
+ /* 4 — EL GRAN SALTO (PICHÓN) --------------------------------------------- */
+ { nombre:'CAP. 4 · EL GRAN SALTO · PRIMER VUELO', dens:'Seis meses después de nacer', pichon:true,
+   cieloA:'#ffd9a8', cieloB:'#dfe6bd', lejos:'#3c6b52', medio:'#22493a', copa:'#2f6e42',
+   pasto:'#4a8a4e', tierra:'#43301f', bruma:'rgba(255,235,205,.30)',
+   ancho:3100, arboles:1.1, tocones:0.05,
+   inicio:{x:250,y:256},
+   segs:[[0,450],[570,380],[1060,360],[1500,400],[2000,380],[2470,560]],
+   ramas:[[220,290,130],[468,412,95],[955,412,95],[1420,412,80],[1910,412,85],[2385,412,85]],
+   sierras:[], tramperos:[[1720,1660,1890]], claros:[],
+   meta:'almendro', metaLabel:'RAMA SEGURA',
+   cierre:{ceja:'SEIS MESES DESPUÉS', titulo:'Sobrevivió a su primera prueba', sub:'Ahora empieza la independencia',
+     cuerpo:'<p>Los adultos comienzan a rechazarlo. No lo dejan volver a entrar al nido: cuando cae la tarde y uno de ellos ocupa la cavidad, el joven entiende que no hay forma de entrar y busca por su cuenta la ruta para irse.</p><p>Esa ruta es el corredor. Al este lo esperan 150.000 hectáreas de un paisaje que ya no es el de 1979.</p>',
+     boton:'Volar al corredor'} },
+
+ /* 5 — CORREDOR OESTE ----------------------------------------------------- */
+ { nombre:'CAP. 5 · OESTE · MAQUENQUE', dens:'2,83 almendros/ha — la mayor densidad del corredor',
+   cieloA:'#ffe6ac', cieloB:'#bfe3c9', lejos:'#2e6b4f', medio:'#1c4a33', copa:'#2f6e42',
+   pasto:'#3f8a46', tierra:'#43301f', bruma:'rgba(225,242,228,.30)',
+   ancho:4600, arboles:1.0, tocones:0,
+   segs:[[0,760],[840,520],[1420,640],[2130,460],[2660,700],[3430,520],[4020,580]],
+   ramas:[[520,372,150],[980,368,140],[1650,370,160],[1900,290,120],[2780,370,150],[3050,300,130],[3560,370,150]],
+   sierras:[[1000,900,1290],[1700,1480,1990],[2850,2720,3290],[3550,3480,3890]],
+   tramperos:[], claros:[600,2300,3200],
+   meta:'almendro', metaLabel:'ALMENDRO' },
+
+ /* 6 — CORREDOR CENTRO ---------------------------------------------------- */
+ { nombre:'CAP. 6 · CENTRO · SAN JUAN–LA SELVA', dens:'1,7 almendros/ha',
+   cieloA:'#bfe4ef', cieloB:'#d9ecc8', lejos:'#3a7457', medio:'#245239', copa:'#2f6e42',
+   pasto:'#4d9450', tierra:'#4a3524', bruma:'rgba(230,240,235,.22)',
+   ancho:5000, arboles:0.6, tocones:0.25,
+   segs:[[0,600],[700,480],[1290,560],[1960,420],[2500,560],[3170,460],[3740,480],[4330,670]],
+   ramas:[[900,362,130],[1500,358,140],[2050,268,100],[2200,352,120],[2760,358,140],[3350,350,120],[3900,360,130]],
+   sierras:[[820,760,1120],[2650,2560,3000],[3850,3800,4160]],
+   tramperos:[[1450,1350,1790],[3300,3230,3570],[4500,4390,4700]],
+   claros:[350,1550,2700,3950],
+   meta:'almendro', metaLabel:'ALMENDRO' },
+
+ /* 7 — CORREDOR ESTE ------------------------------------------------------ */
+ { nombre:'CAP. 7 · ESTE · BARRA DEL COLORADO', dens:'0,58 almendros/ha',
+   cieloA:'#e8d9a8', cieloB:'#cfd8b8', lejos:'#5c7d5a', medio:'#38553b', copa:'#41703f',
+   pasto:'#7ca354', tierra:'#57402a', bruma:'rgba(235,228,205,.30)',
+   ancho:5200, arboles:0.22, tocones:0.8,
+   segs:[[0,520],[660,420],[1230,380],[1760,460],[2380,380],[2910,420],[3490,400],[4050,380],[4580,620]],
+   ramas:[[830,340,110],[1390,332,100],[2520,332,110],[3060,340,100],[3620,332,100],[4180,336,100]],
+   sierras:[[760,720,1020],[1850,1820,2160],[2980,2970,3270],[4150,4110,4370]],
+   tramperos:[[1300,1290,1550],[2450,2440,2700],[3550,3550,3830],[4700,4640,4930]],
+   claros:[260,1850,3000,4650],
+   meta:'almendro', metaLabel:'ALMENDRO' },
+
+ /* 8 — ANIDACIÓN (FINAL) --------------------------------------------------- */
+ { nombre:'CAP. 8 · ANIDACIÓN · NÚCLEO MAQUENQUE', dens:'La anidación empieza en diciembre', requiere:5,
+   cieloA:'#aebfc9', cieloB:'#c5d6bd', lejos:'#274d3c', medio:'#173826', copa:'#2f6e42',
+   pasto:'#357a3f', tierra:'#3c2c1e', bruma:'rgba(210,225,220,.40)', lluvia:true,
+   ancho:5400, arboles:0.85, tocones:0.15,
+   segs:[[0,560],[660,460],[1230,520],[1860,440],[2420,520],[3050,440],[3600,460],[4170,420],[4700,700]],
+   ramas:[[880,350,120],[1450,345,130],[2000,302,100],[2600,350,120],[3200,345,110],[3800,350,120],[4350,340,110]],
+   sierras:[[820,760,1080],[2550,2470,2900],[4250,4210,4550]],
+   tramperos:[[1350,1280,1710],[1950,1900,2260],[3150,3090,3450],[3700,3640,4020],[4850,4790,5100]],
+   claros:[300,1550,2650,3900],
+   meta:'almendro', metaLabel:'NIDO' }
+];
+
+/* ================= FICHAS ================= */
+const FICHAS=[
+ {luto:true, ceja:'PRÓLOGO · MONTEVERDE, DICIEMBRE DE 1988', titulo:'La última lapa de Monteverde',
+  sub:'Bosque nuboso · un árbol seco · cinco minutos',
+  cuerpo:'<p>Un sábado de diciembre de 1988, dos hermanos que bajaban del refugio hacia Monteverde oyeron un llamado a unos cien metros. Miraron hacia arriba: en un árbol seco estaba una lapa verde.</p><div class="dato"><b>Controlas a esa lapa.</b> Cruza el bosque nuboso hasta el árbol seco del final. No hay nada que recoger aquí — solo el camino.</div>',
+  boton:'Alzar el vuelo'},
+
+ {ceja:'CAPÍTULO 1 · DÉCADA DE 1970', titulo:'El auge de la tala', sub:'Miles de árboles cayeron con fines comerciales',
+  cuerpo:'<p>En los años 70 Costa Rica vivió un auge maderero. El almendro de montaña (<i>Dipteryx panamensis</i>) —madera durísima y muy cotizada— fue uno de los blancos. Cada almendro viejo derribado era una cavidad de nido menos: la lapa verde anida casi exclusivamente en ellos.</p><div class="dato"><b>Misión:</b> cruza la zona de tala hasta el último parche de bosque en pie. Las motosierras son más y van más rápido — sáltales encima o esquívalas. Siembra en los claros: cada siembra es un punto de control.</div>',
+  boton:'Cruzar la zona de tala'},
+
+ {ceja:'CAPÍTULO 2 · 10 DE MARZO DE 1979', titulo:'El árbol de vida', sub:'Zona norte de Costa Rica',
+  cuerpo:'<p>Ese día Ulises Alemán vio su primera lapa verde en la zona norte: un ave grande cuyo plumaje tornasola con el sol. Años antes, a los siete, había visto talar frente a él el último parche de bosque seco de su zona, y había visto pasar buses con lapas rojas enjauladas rumbo al comercio de mascotas. Desde entonces su trabajo es una pieza central de la conservación de la especie.</p><div class="dato"><b>Misión:</b> encuentra el gran almendro al final del recorrido. Cuidado con la motosierra del tramo medio.</div>',
+  boton:'Buscar el almendro'},
+
+ {ceja:'CAPÍTULO 3 · LA BÚSQUEDA DE NIDOS', titulo:'Tres cavidades', sub:'Centro Científico Tropical · así empezó el programa',
+  cuerpo:'<p>El investigador George Powell, del Centro Científico Tropical, notó que la lapa verde estaba desapareciendo de varias zonas y envió a Vicente Fernández a la zona norte a buscar nidos. Un finquero lo llevó hasta el primero. De ese nido mostrado nació el trabajo sistemático con la especie, que hoy lleva décadas.</p><div class="dato"><b>Misión:</b> localiza las <b>3 cavidades</b> marcadas antes de llegar al nido. Están en lo alto — usa las ramas y el doble aleteo para alcanzarlas.</div>',
+  boton:'Salir a buscar nidos'},
+
+ {ceja:'CAPÍTULO 4 · EL GRAN SALTO', titulo:'El primer vuelo', sub:'Ahora juegas como el pichón',
+  cuerpo:'<p>En el norte de Costa Rica la anidación empieza en diciembre. Nacen uno o dos pichones por pareja. Trepan hasta la boca del nido aferrándose con el pico, hasta asomarse al mundo que les espera. Unos seis meses después llega la prueba mayor: el salto al primer vuelo.</p><div class="dato"><b>Cambian los controles:</b> el pichón no tiene doble aleteo. Solo un salto corto y un planeo largo — mantén pulsado el salto para planear. Y no puedes con las amenazas: esquívalas.</div>',
+  boton:'Saltar al vacío'},
+
+ {ceja:'CAPÍTULO 5 · EL CORREDOR', titulo:'Oeste · Maquenque', sub:'Densidad real: 2,83 almendros/ha',
+  cuerpo:'<p>En el extremo oeste de la Ruta del Almendro el bosque muy húmedo aún se mantiene casi continuo. Es donde quedan más almendros viejos en pie por hectárea, y donde la lapa encuentra las cavidades que necesita.</p><div class="dato"><b>Recuerda:</b> recoge semillas, siémbralas en los claros marcados (crean un punto de control y suben la integridad) y salta sobre las motosierras para detenerlas.</div>',
+  boton:'Volar al corredor'},
+
+ {ceja:'CAPÍTULO 6 · EL CORREDOR', titulo:'Centro · San Juan–La Selva', sub:'Densidad real: 1,7 almendros/ha',
+  cuerpo:'<p>En toda la Ruta del Almendro quedan unos <b>173.000 almendros</b> en 150.000 hectáreas, y el 96&nbsp;% resiste dentro del bosque. Pero en el centro del corredor la densidad cae y los potreros abren huecos en el dosel.</p><div class="dato"><b>Alerta:</b> aparecen los saqueadores de nidos — los mismos que llenaban las jaulas de los años 70. Un pichón robado es una generación perdida. Sáltales encima para espantarlos.</div>',
+  boton:'Continuar el vuelo'},
+
+ {ceja:'CAPÍTULO 7 · EL CORREDOR', titulo:'Este · Barra del Colorado', sub:'Densidad real: 0,58 almendros/ha',
+  cuerpo:'<p>Entre 2013 y 2024 el paisaje perdió <b>58 km² netos de bosque</b> (−5,3 km²/año), y la pérdida se concentra <b>2,05 veces más alrededor de los nidos</b> que en el resto del paisaje. En el este apenas quedan almendros en pie.</p><div class="dato"><b>Consejo:</b> los claros son anchos — usa el doble aleteo y mantén pulsado el salto para planear. Siembra donde puedas.</div>',
+  boton:'Rumbo al este'},
+
+ {ceja:'CAPÍTULO 8 · FINAL', titulo:'Anidación · Núcleo Maquenque', sub:'La anidación empieza en diciembre',
+  cuerpo:'<p>La lapa regresa al núcleo reproductivo. El monitoreo acústico muestra que en estos meses el paisaje "se vacía": solo los núcleos con nidos activos siguen sonando. Los nidos están casi todos en cavidades de almendros viejos — el <b>14,5&nbsp;%</b> ya no tiene bosque primario alrededor, y más de la mitad depende de un único núcleo de bosque mayor a 100&nbsp;km².</p><div class="dato"><b>Misión final:</b> llega al nido con al menos <b>5 semillas</b> para alimentar a los pichones. Es temporada alta de saqueadores.</div>',
+  boton:'Volver al nido'}
+];
+
+/* ================= ESTADO ================= */
+let estado='titulo';
+let nivelIdx=0, N=null;
+let claros=[], enemigos=[], semillasNivel=[], cavidades=[], decor=[], flotantes=[];
+let cam=0, marco=0;
+let vidas=3, vidasIni=3, integridad=55, semillas=0, sembrados=0, recogidas=0;
+let avisoMeta=0, pichones=false, cavHalladas=0;
+let punto={x:60,y:400};
+const J={x:60,y:400,vx:0,vy:0,w:30,h:26,cara:1,piso:false,aleteos:1,inv:0,planeo:false,anim:0};
+
+/* ================= ENTRADA ================= */
+const tec={left:false,right:false,jump:false,plant:false};
+let saltoCola=false, sembrarCola=false;
+addEventListener('keydown',e=>{
+  if(e.repeat) return;
+  const k=e.key.toLowerCase();
+  if(k==='arrowleft'||k==='a') tec.left=true;
+  if(k==='arrowright'||k==='d') tec.right=true;
+  if(k===' '||k==='arrowup'||k==='w'){tec.jump=true; saltoCola=true; e.preventDefault();}
+  if(k==='arrowdown'||k==='s'||k==='e'){tec.plant=true; sembrarCola=true;}
+  if(k==='m') alternarSonido();
+});
+addEventListener('keyup',e=>{
+  const k=e.key.toLowerCase();
+  if(k==='arrowleft'||k==='a') tec.left=false;
+  if(k==='arrowright'||k==='d') tec.right=false;
+  if(k===' '||k==='arrowup'||k==='w') tec.jump=false;
+  if(k==='arrowdown'||k==='s'||k==='e') tec.plant=false;
+});
+const BIZQ=document.getElementById('bIzq'), BDER=document.getElementById('bDer'),
+      BSALTO=document.getElementById('bSalto'), BSEMBRAR=document.getElementById('bSembrar');
+const ZONAS=[['left',BIZQ],['right',BDER],['jump',BSALTO],['plant',BSEMBRAR]];
+let rects=[];
+function medirZonas(){
+  rects=ZONAS.map(([k,el])=>{const r=el.getBoundingClientRect(); return [k,r,el];});
+}
+// Un dedo puede entrar y salir de un botón sin levantarse, y varios dedos actúan a la vez:
+// por eso recalculamos el estado desde todos los toques activos en cada evento.
+function leerToques(lista){
+  const nuevo={left:false,right:false,jump:false,plant:false};
+  const m=10; // margen: el dedo tapa el botón, conviene perdonar unos píxeles
+  for(let i=0;i<lista.length;i++){
+    const t=lista[i];
+    for(const [k,r] of rects){
+      if(t.clientX>=r.left-m && t.clientX<=r.right+m && t.clientY>=r.top-m && t.clientY<=r.bottom+m){ nuevo[k]=true; }
+    }
+  }
+  if(nuevo.jump && !tec.jump) saltoCola=true;
+  if(nuevo.plant && !tec.plant) sembrarCola=true;
+  tec.left=nuevo.left; tec.right=nuevo.right; tec.jump=nuevo.jump; tec.plant=nuevo.plant;
+  for(const [k,,el] of rects) el.classList.toggle('on',nuevo[k]);
+}
+function tocar(e){
+  if(estado!=='juego'){ leerToques([]); return; }
+  if(e.cancelable) e.preventDefault();   // corta el rebote y el zoom de Safari
+  despertarAudio();
+  leerToques(e.touches);
+}
+['touchstart','touchmove','touchend','touchcancel'].forEach(ev=>
+  document.addEventListener(ev,tocar,{passive:false}));
+// Ratón: sirve para probar en escritorio sin estorbar al táctil
+ZONAS.forEach(([k,el])=>{
+  el.addEventListener('mousedown',e=>{e.preventDefault(); despertarAudio(); tec[k]=true;
+    if(k==='jump')saltoCola=true; if(k==='plant')sembrarCola=true; el.classList.add('on');});
+  const soltar=()=>{tec[k]=false; el.classList.remove('on');};
+  el.addEventListener('mouseup',soltar); el.addEventListener('mouseleave',soltar);
+});
+bSon.addEventListener('click',e=>{e.preventDefault(); despertarAudio(); alternarSonido();});
+addEventListener('resize',ajustar);
+addEventListener('orientationchange',()=>setTimeout(ajustar,120));
+if(window.visualViewport) visualViewport.addEventListener('resize',ajustar);
+addEventListener('scroll',()=>window.scrollTo(0,0),{passive:true});
+
+// La pantalla no debe apagarse a media partida
+let cerrojo=null;
+async function mantenerPantalla(){
+  try{ if('wakeLock' in navigator && !cerrojo){ cerrojo=await navigator.wakeLock.request('screen');
+    cerrojo.addEventListener('release',()=>{cerrojo=null;}); } }catch(e){}
+}
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden && estado==='juego') mantenerPantalla(); });
+
+/* ================= PANELES ================= */
+function html(s){
+  panel.innerHTML=s; panel.classList.remove('oculto');
+  tec.left=tec.right=tec.jump=tec.plant=false; saltoCola=false; sembrarCola=false;
+  for(const [,,el] of rects) el.classList.remove('on');
+  panel.scrollTop=0;
+}
+function cerrarPanel(){panel.classList.add('oculto');}
+function botonAccion(fn){const b=document.getElementById('accion'); if(b) b.addEventListener('click',fn,{once:true});}
+
+function pantallaTitulo(){
+  estado='titulo';
+  html(`<div class="ficha">
+    <div class="ceja">Corredor Biológico San Juan–La Selva · Costa Rica</div>
+    <h1>LA RUTA DEL ALMENDRO</h1>
+    <p class="sub">Ocho capítulos y un prólogo, de 1988 a hoy — con los datos reales del monitoreo de la Lapa Verde (<i>Ara ambiguus</i>)</p>
+    <p>De la última lapa vista en Monteverde al auge maderero de los 70, del hallazgo del árbol de vida al primer vuelo de un pichón, y de ahí al corredor de hoy: tres densidades reales de almendro, <b>2,83 → 1,7 → 0,58 por hectárea</b>. Cada semilla que siembres asegura un nido futuro.</p>
+    <div class="controles">◀ ▶ mover · ▲ saltar (tócalo 2 veces para aletear, mantenlo para planear) · 🌱 sembrar<br>Gira el teléfono para ver más bosque. Con teclado: flechas, espacio y S.</div>
+    <p class="sub" style="margin-bottom:10px">Elige tu modo:</p>
+    <button class="boton" id="modoFacil">Explorador · 5 vidas</button>
+    <button class="boton alt" id="modoDuro">Guardaparques · 3 vidas</button>
+    <p class="nota">Si no oyes nada en el iPhone, revisa el interruptor de silencio lateral.</p>
+  </div>`);
+  document.getElementById('modoFacil').addEventListener('click',()=>{vidasIni=5; vidas=5; mostrarFicha(0);},{once:true});
+  document.getElementById('modoDuro').addEventListener('click',()=>{vidasIni=3; vidas=3; mostrarFicha(0);},{once:true});
+}
+function mostrarFicha(i){
+  estado='ficha';
+  const f=FICHAS[i];
+  html(`<div class="ficha${f.luto?' luto':''}">
+    <div class="ceja">${f.ceja}</div>
+    <h2>${f.titulo}</h2>
+    <p class="sub">${f.sub}</p>
+    ${f.cuerpo}
+    <button class="boton" id="accion">${f.boton}</button>
+  </div>`);
+  botonAccion(()=>iniciarNivel(i));
+}
+function mostrarCierre(i){
+  estado='ficha';
+  const c=NIVELES[i].cierre;
+  html(`<div class="ficha${c.luto?' luto':''}">
+    <div class="ceja">${c.ceja}</div>
+    <h2>${c.titulo}</h2>
+    <p class="sub">${c.sub}</p>
+    ${c.cuerpo}
+    <button class="boton" id="accion">${c.boton}</button>
+  </div>`);
+  botonAccion(()=> i<NIVELES.length-1 ? mostrarFicha(i+1) : pantallaFin());
+}
+function veredicto(v){return v>=70?['BUENA','#57c26b']:v>=40?['MODERADA','#f2c76e']:['VULNERABLE','#e0555a'];}
+function pantallaFin(){
+  estado='fin'; const [txt,col]=veredicto(integridad);
+  html(`<div class="ficha">
+    <div class="ceja">Epílogo · fin del recorrido</div>
+    <h2>Los pichones fueron alimentados</h2>
+    <p class="final">Integridad final: <span style="color:${col}">${integridad} · ${txt}</span><br>Almendros sembrados: ${sembrados} &nbsp;·&nbsp; Semillas recogidas: ${recogidas}${pichones?' &nbsp;·&nbsp; Pichones alimentados ✓':''}</p>
+    <p>No se puede devolver el tiempo: la lapa de Monteverde no volvió. Pero la estructura de edades del almendro todavía se puede reparar — hoy quedan los gigantes viejos y casi nada de regeneración. Cada semilla que sembraste es una cavidad de nido posible dentro de cien años.</p>
+    <div class="dato">El informe de integridad ecológica del CCT (2026) diagnostica para la lapa verde una integridad <b>MODERADA (55/100)</b> con tendencia a vulnerable. El juego arranca justo ahí — el final depende de lo que se siembre, y de las herramientas que reciban las nuevas generaciones.</div>
+    <button class="boton" id="accion">Volver a jugar</button>
+  </div>`);
+  botonAccion(reiniciarTodo);
+}
+function pantallaDerrota(){
+  estado='derrota';
+  html(`<div class="ficha">
+    <div class="ceja">Registro interrumpido</div>
+    <h2>El corredor se fragmentó demasiado</h2>
+    <p>La conectividad del paisaje pende de un hilo: un solo gran parche concentra el <b>69,7&nbsp;%</b> de todo el bosque primario, y más de la mitad de los nidos conocidos dependen de él. Sin corredor, no hay ruta.</p>
+    <div class="dato">Semillas sembradas en este intento: <b>${sembrados}</b>. El bosque no olvida — pero la partida sí. Inténtalo de nuevo.</div>
+    <button class="boton" id="accion">Reintentar</button>
+  </div>`);
+  botonAccion(reiniciarTodo);
+}
+function reiniciarTodo(){ vidas=vidasIni; integridad=55; semillas=0; sembrados=0; recogidas=0; pichones=false; mostrarFicha(0); }
+
+/* ================= CONSTRUCCIÓN DEL NIVEL ================= */
+function iniciarNivel(i){
+  nivelIdx=i; N=NIVELES[i]; cam=0; flotantes=[];
+  saltoCola=false; sembrarCola=false; avisoMeta=0; cavHalladas=0;
+  F = N.pichon ? FIS_PICHON : FIS_ADULTA;
+  const ini = N.inicio || {x:60,y:SUELO_Y-70};
+  punto={x:ini.x,y:ini.y};
+  J.x=ini.x; J.y=ini.y; J.vx=0; J.vy=0; J.cara=1; J.inv=60; J.aleteos=F.aleteos;
+  J.w = N.pichon?24:30; J.h = N.pichon?22:26;
+
+  claros=(N.claros||[]).map(x=>({x:x,w:56,plantado:false,etapa:0}));
+  cavidades=(N.cavidades||[]).map(c=>({x:c[0],y:c[1],t:false}));
+  enemigos=[];
+  const vs=N.velSierra||1;
+  (N.sierras||[]).forEach(s=>enemigos.push({tipo:'sierra',x:s[0],min:s[1],max:s[2],dir:1,vel:1.1*vs,w:34,h:22,y:SUELO_Y-22,plasta:0,vivo:true}));
+  (N.tramperos||[]).forEach(s=>enemigos.push({tipo:'trampero',x:s[0],min:s[1],max:s[2],dir:-1,vel:0.8,w:26,h:36,y:SUELO_Y-36,plasta:0,vivo:true}));
+
+  semillasNivel=[];
+  N.segs.forEach((s,ix)=>{
+    for(let x=s[0]+130;x<s[0]+s[1]-90;x+=250) semillasNivel.push({x:x,y:SUELO_Y-36,t:false});
+    const sig=N.segs[ix+1];
+    if(sig){const g0=s[0]+s[1], gw=sig[0]-g0;
+      semillasNivel.push({x:g0+gw*0.35,y:SUELO_Y-58,t:false});
+      semillasNivel.push({x:g0+gw*0.65,y:SUELO_Y-58,t:false});}
+  });
+  N.ramas.forEach(r=>{ for(let k=0;k<3;k++) semillasNivel.push({x:r[0]+14+k*((r[2]-28)/2),y:r[1]-22,t:false}); });
+
+  const rng=rngSemilla(31+i*7); decor=[];
+  N.segs.forEach(s=>{
+    const paso=100/Math.max(N.arboles,0.12);
+    for(let x=s[0]+40;x<s[0]+s[1]-40;x+=paso*(0.7+rng()*0.6)){
+      if(rng()<N.tocones) decor.push({tipo:'tocon',x:x});
+      else decor.push({tipo:'arbol',x:x,alt:60+rng()*70,flor:rng()<0.35});
+    }
+  });
+  cerrarPanel(); estado='juego';
+  limpiarTablero(); ajustar(); mantenerPantalla();
+}
+
+/* ================= LÓGICA ================= */
+function flota(x,y,txt,col){flotantes.push({x:x,y:y,txt:txt,col:col||'#f2c76e',t:70});}
+function perderVida(){
+  vidas--;
+  if(vidas<0){ pantallaDerrota(); return; }
+  J.x=punto.x; J.y=punto.y; J.vx=0; J.vy=0; J.inv=110; integridad=Math.max(integridad,35);
+}
+function golpe(e){
+  integridad=Math.max(0,integridad-10); J.inv=90; SON.golpe();
+  J.vx=(J.x<e.x?-4.5:4.5); J.vy=-4.5;
+  flota(J.x,J.y-20,'−10 integridad','#e0555a');
+  if(integridad<=0){ integridad=35; perderVida(); }
+}
+function actualizar(){
+  if(estado!=='juego') return;
+  marco++;
+  if(tec.left){J.vx=Math.max(J.vx-F.acc,-F.vmax); J.cara=-1;}
+  else if(tec.right){J.vx=Math.min(J.vx+F.acc,F.vmax); J.cara=1;}
+  else J.vx*=FRIC;
+
+  if(saltoCola){
+    if(J.piso){J.vy=F.salto; J.piso=false; SON.salto();}
+    else if(J.aleteos>0 && F.aleteo){J.vy=F.aleteo; J.aleteos--; J.anim=0; SON.aleteo();}
+    saltoCola=false;
+  }
+  J.vy=Math.min(J.vy+F.grav,TERM);
+  J.planeo=(!J.piso && tec.jump && J.vy>F.planeo);
+  if(J.planeo) J.vy=F.planeo;
+
+  const pieAnt=J.y+J.h;
+  J.x+=J.vx;
+  for(const s of N.segs){
+    const sx=s[0], sw=s[1];
+    if(J.x+J.w>sx && J.x<sx+sw && J.y+J.h>SUELO_Y+2){
+      if(J.vx>0 && J.x+J.w-J.vx<=sx+1) J.x=sx-J.w;
+      else if(J.vx<0 && J.x-J.vx>=sx+sw-1) J.x=sx+sw;
+    }
+  }
+  J.x=clamp(J.x,0,N.ancho-J.w);
+  J.y+=J.vy; J.piso=false;
+  for(const s of N.segs){
+    if(J.x+J.w>s[0]+2 && J.x<s[0]+s[1]-2){
+      if(J.vy>=0 && pieAnt<=SUELO_Y+6 && J.y+J.h>=SUELO_Y){J.y=SUELO_Y-J.h; J.vy=0; J.piso=true; J.aleteos=F.aleteos;}
+    }
+  }
+  for(const r of N.ramas){
+    if(J.vy>=0 && J.x+J.w>r[0]+3 && J.x<r[0]+r[2]-3 && pieAnt<=r[1]+6 && J.y+J.h>=r[1]){
+      J.y=r[1]-J.h; J.vy=0; J.piso=true; J.aleteos=F.aleteos;
+    }
+  }
+  if(J.y>SUELO_Y+120){ integridad=Math.max(0,integridad-8); flota(punto.x,punto.y,'−8 integridad','#e0555a'); SON.caida(); perderVida(); return; }
+
+  for(const s of semillasNivel){
+    if(!s.t && Math.abs(J.x+J.w/2-s.x)<20 && Math.abs(J.y+J.h/2-s.y)<22){ s.t=true; semillas++; recogidas++; SON.semilla(); }
+  }
+  for(const c of cavidades){
+    if(!c.t && Math.abs(J.x+J.w/2-c.x)<26 && Math.abs(J.y+J.h/2-c.y)<32){
+      c.t=true; cavHalladas++; SON.cavidad();
+      integridad=Math.min(100,integridad+3);
+      flota(c.x,c.y-14,'nido registrado '+cavHalladas+'/'+cavidades.length,'#b58ad6');
+    }
+  }
+  if(sembrarCola){
+    sembrarCola=false;
+    if(J.piso && semillas>0 && claros.length){
+      let ok=false;
+      for(const c of claros){
+        if(!c.plantado && J.x+J.w>c.x-6 && J.x<c.x+c.w+6){
+          c.plantado=true; semillas--; sembrados++; ok=true;
+          integridad=Math.min(100,integridad+4); SON.siembra();
+          punto={x:c.x+c.w/2-J.w/2, y:SUELO_Y-70};
+          flota(c.x+c.w/2,SUELO_Y-50,'+4 integridad · punto de control','#b58ad6');
+          break;
+        }
+      }
+      if(!ok) SON.error();
+    } else if(semillas<=0){ flota(J.x,J.y-16,'sin semillas','#9fd6ae'); SON.error(); }
+  }
+  for(const c of claros) if(c.plantado && c.etapa<100) c.etapa+=0.6;
+
+  for(const e of enemigos){
+    if(!e.vivo) continue;
+    if(e.plasta>0){ e.plasta--; if(e.plasta===0) e.vivo=false; continue; }
+    e.x+=e.dir*e.vel;
+    if(e.x<e.min){e.x=e.min; e.dir=1;} if(e.x>e.max){e.x=e.max; e.dir=-1;}
+    if(J.x+J.w>e.x && J.x<e.x+e.w && J.y+J.h>e.y && J.y<e.y+e.h){
+      if(F.pisar && J.vy>0 && pieAnt<=e.y+10){
+        e.plasta=26; J.vy=-7.5; J.aleteos=F.aleteos; SON.piso();
+        integridad=Math.min(100,integridad+2);
+        flota(e.x+e.w/2,e.y-10, e.tipo==='sierra'?'motosierra detenida +2':'saqueador espantado +2','#57c26b');
+      } else if(J.inv===0){ golpe(e); }
+    }
+  }
+  if(J.inv>0)J.inv--;
+
+  const metaX=N.ancho-150;
+  if(J.x+J.w>metaX && J.x<metaX+60){
+    const req=N.requiere||0, faltanCav=cavidades.length-cavHalladas;
+    if(faltanCav>0){
+      if(avisoMeta<=0){ flota(metaX+30,SUELO_Y-215,'faltan '+faltanCav+' cavidad'+(faltanCav===1?'':'es'),'#f2c76e'); SON.error(); avisoMeta=120; }
+    } else if(semillas<req){
+      if(avisoMeta<=0){ flota(metaX+30,SUELO_Y-215,'los pichones necesitan '+(req-semillas)+' semilla'+((req-semillas)===1?'':'s')+' más','#f2c76e'); SON.error(); avisoMeta=120; }
+    } else {
+      if(req>0){ semillas-=req; pichones=true; integridad=Math.min(100,integridad+6); }
+      if(N.meta==='seco') SON.adios(); else SON.meta();
+      if(N.cierre) mostrarCierre(nivelIdx);
+      else if(nivelIdx<NIVELES.length-1) mostrarFicha(nivelIdx+1);
+      else pantallaFin();
+      return;
+    }
+  }
+  if(avisoMeta>0) avisoMeta--;
+  cam=clamp(J.x-VIS_W*0.4,0,N.ancho-VIS_W);
+  for(let i=flotantes.length-1;i>=0;i--){const f=flotantes[i]; f.y-=0.5; f.t--; if(f.t<=0)flotantes.splice(i,1);}
+  J.anim++;
+}
+
+/* ================= DIBUJO ================= */
+function fondo(){
+  const SY=SUELO_Y-camY;                       // dónde cae el suelo en pantalla
+  const g=cx.createLinearGradient(0,0,0,VIS_H);
+  g.addColorStop(0,N.cieloA); g.addColorStop(1,N.cieloB);
+  cx.fillStyle=g; cx.fillRect(0,0,VIS_W,VIS_H);
+  cx.fillStyle= N.humo ? 'rgba(255,220,170,.75)' : 'rgba(255,244,214,.8)';
+  cx.beginPath(); cx.arc(VIS_W-160,Math.max(SY-384,26),34,0,7); cx.fill();
+  cx.fillStyle=N.lejos;
+  cx.beginPath(); cx.moveTo(0,VIS_H);
+  for(let x=0;x<=VIS_W;x+=16){const wx=x+cam*0.15; cx.lineTo(x, SY-140 - Math.sin(wx*0.006)*46 - Math.sin(wx*0.017)*18);}
+  cx.lineTo(VIS_W,VIS_H); cx.closePath(); cx.fill();
+  cx.fillStyle=N.medio;
+  cx.beginPath(); cx.moveTo(0,VIS_H);
+  for(let x=0;x<=VIS_W;x+=10){const wx=x+cam*0.4; cx.lineTo(x, SY-68 - Math.abs(Math.sin(wx*0.02))*40 - Math.sin(wx*0.05)*10);}
+  cx.lineTo(VIS_W,VIS_H); cx.closePath(); cx.fill();
+  cx.fillStyle=N.bruma; cx.fillRect(0,SY-130,VIS_W,90);
+  if(N.nuboso){
+    cx.fillStyle='rgba(255,255,255,.16)';
+    for(let k=0;k<5;k++){
+      const ny=SY-290+k*62, nx=((k*311 - cam*0.25 + marco*0.25)%(VIS_W+420))-210;
+      if(ny<-20) continue;
+      cx.beginPath(); cx.ellipse(nx,ny,190,17,0,0,7); cx.fill();
+    }
+  }
+  if(N.humo){
+    cx.fillStyle='rgba(90,80,70,.14)';
+    for(let k=0;k<4;k++){
+      const hx=((k*430 - cam*0.3)%(VIS_W+400))-200;
+      cx.beginPath(); cx.ellipse(hx,SY-170-Math.sin(marco*0.01+k)*12,150,44,0,0,7); cx.fill();
+    }
+  }
+  if(N.lluvia){
+    cx.strokeStyle='rgba(200,220,230,.32)'; cx.lineWidth=1; cx.beginPath();
+    for(let k=0;k<60;k++){
+      const rx=((k*163+marco*3)%(VIS_W+40))-20, ry=(k*97+marco*6)%VIS_H;
+      cx.moveTo(rx,ry); cx.lineTo(rx-3,ry+10);
+    }
+    cx.stroke();
+  }
+}
+function dibArbol(dx,alt,flor){
+  const gy=SUELO_Y;
+  cx.fillStyle='#7d7468'; cx.fillRect(dx-4,gy-alt,8,alt);
+  cx.fillStyle='#6b635a'; cx.fillRect(dx-8,gy-12,16,12);
+  cx.fillStyle= flor ? '#8f6db3' : (N.copa||'#2f6e42');
+  cx.beginPath(); cx.arc(dx,gy-alt-6,26,0,7); cx.arc(dx-20,gy-alt+6,18,0,7); cx.arc(dx+20,gy-alt+6,18,0,7); cx.fill();
+  if(flor){ cx.fillStyle='#c9a6e6'; for(let k=0;k<5;k++) cx.fillRect(dx-20+k*10, gy-alt-14+(k%2)*10, 4,4); }
+  if(N.nuboso){ cx.fillStyle='rgba(160,200,170,.5)'; cx.fillRect(dx-5,gy-alt+14,10,5); cx.fillRect(dx-5,gy-alt+34,10,4); }
+}
+function dibTocon(dx){
+  cx.fillStyle='#8a7a63'; cx.fillRect(dx-8,SUELO_Y-14,16,14);
+  cx.fillStyle='#c9b896'; cx.fillRect(dx-8,SUELO_Y-16,16,4);
+}
+function dibMeta(){
+  const dx=N.ancho-140-cam, gy=SUELO_Y;
+  if(dx<-160||dx>VIS_W+160) return;
+  if(N.meta==='seco'){
+    cx.fillStyle='#9a9186'; cx.fillRect(dx-9,gy-200,18,200);
+    cx.fillStyle='#8b8277';
+    cx.save(); cx.translate(dx,gy-180); cx.rotate(-0.5); cx.fillRect(0,-4,74,8); cx.restore();
+    cx.save(); cx.translate(dx,gy-138); cx.rotate(3.7); cx.fillRect(0,-4,62,7); cx.restore();
+    cx.save(); cx.translate(dx,gy-96); cx.rotate(-0.35); cx.fillRect(0,-3,48,6); cx.restore();
+    cx.fillStyle='#7a7166'; cx.fillRect(dx-20,gy-22,40,22);
+  } else if(N.meta==='refugio'){
+    cx.fillStyle='#1e4a30';
+    [[-58,-70,44],[0,-108,54],[58,-74,46],[-24,-150,36],[26,-146,34]].forEach(c=>{
+      cx.beginPath(); cx.arc(dx+c[0],gy+c[1],c[2],0,7); cx.fill();
+    });
+    cx.fillStyle='#6d5a3f';
+    [-40,0,40].forEach(o=>cx.fillRect(dx+o-5,gy-70,10,70));
+  } else {
+    cx.fillStyle='#8b8175'; cx.fillRect(dx-14,gy-190,28,190);
+    cx.fillStyle='#7a7166'; cx.fillRect(dx-24,gy-26,48,26);
+    cx.fillStyle='#245c39';
+    cx.beginPath(); cx.arc(dx,gy-206,52,0,7); cx.arc(dx-42,gy-182,34,0,7); cx.arc(dx+42,gy-182,34,0,7); cx.fill();
+    cx.fillStyle='#9b78bd';
+    cx.beginPath(); cx.arc(dx-16,gy-232,12,0,7); cx.arc(dx+22,gy-220,10,0,7); cx.fill();
+    cx.fillStyle='#241a10';
+    cx.beginPath(); cx.ellipse(dx,gy-130,9,13,0,0,7); cx.fill();
+    if(N.requiere){
+      const asomo=Math.sin(marco*0.06)*1.5;
+      cx.fillStyle='#a8c98f';
+      cx.beginPath(); cx.arc(dx-3,gy-134+asomo,3.5,0,7); cx.arc(dx+4,gy-131-asomo,3,0,7); cx.fill();
+      cx.fillStyle='#2b2b2b'; cx.fillRect(dx-4,gy-135+asomo,2,2); cx.fillRect(dx+3,gy-132-asomo,2,2);
+    }
+  }
+  const et=N.metaLabel, an=et.length*7+18;
+  cx.fillStyle='#123522'; cx.fillRect(dx-an/2,gy-70,an,17);
+  cx.fillStyle='#f2c76e'; cx.font='bold 10px "Courier New", monospace'; cx.textAlign='center';
+  cx.fillText(et,dx,gy-58); cx.textAlign='left';
+}
+function dibLapa(px,py,cara,piso,planeo,inv,anim,pichon){
+  if(inv>0 && (marco>>2)%2===0) return;
+  cx.save(); cx.translate(px+(pichon?12:15),py+(pichon?11:13)); cx.scale(cara,1);
+  if(pichon){
+    cx.fillStyle='#5f9b57'; cx.fillRect(-18,3,10,4);                       // cola corta
+    cx.fillStyle='#79b06a'; cx.beginPath(); cx.ellipse(0,2,11,10,0,0,7); cx.fill();
+    const bat = piso ? 0 : (planeo? -4 : Math.sin(anim*0.45)*4);
+    cx.fillStyle='#8dbd7c'; cx.beginPath(); cx.ellipse(-3,1+bat*0.4,9,5,-0.3,0,7); cx.fill();
+    cx.fillStyle='#79b06a'; cx.beginPath(); cx.arc(9,-6,8,0,7); cx.fill(); // cabeza grande
+    cx.fillStyle='#e3dccb'; cx.beginPath(); cx.arc(11,-5,4,0,7); cx.fill();
+    cx.fillStyle='#8d8377'; cx.beginPath(); cx.moveTo(15,-7); cx.quadraticCurveTo(20,-5,15,0); cx.closePath(); cx.fill();
+    cx.fillStyle='#1c1c1c'; cx.fillRect(10,-8,2,2);
+    cx.fillStyle='#c9d6b4'; cx.fillRect(4,-14,3,4); cx.fillRect(9,-15,3,5);  // plumón
+  } else {
+    cx.fillStyle='#3f9e52'; cx.fillRect(-30,2,18,5);
+    cx.fillStyle='#2f7fd6'; cx.fillRect(-34,2,6,5);
+    cx.fillStyle='#45b04f'; cx.beginPath(); cx.ellipse(0,2,14,11,0,0,7); cx.fill();
+    const bat = piso ? Math.sin(anim*0.25)*2 : (planeo? -6 : Math.sin(anim*0.6)*7);
+    cx.fillStyle='#379a45'; cx.beginPath(); cx.ellipse(-3,bat*0.4,11,6,-0.4+bat*0.06,0,7); cx.fill();
+    cx.fillStyle='#2f7fd6'; cx.fillRect(-13,-2+bat*0.4,7,4);
+    cx.fillStyle='#45b04f'; cx.beginPath(); cx.arc(11,-6,8,0,7); cx.fill();
+    cx.fillStyle='#e8ded2'; cx.beginPath(); cx.arc(13,-5,4.5,0,7); cx.fill();
+    cx.fillStyle='#e0393c'; cx.fillRect(6,-13,9,4);
+    cx.fillStyle='#2b2b2b'; cx.beginPath(); cx.moveTo(17,-7); cx.quadraticCurveTo(23,-5,18,1); cx.lineTo(15,-3); cx.closePath(); cx.fill();
+    cx.fillStyle='#1c1c1c'; cx.fillRect(12,-8,2,2);
+    if(piso){cx.fillStyle='#5a5a5a'; cx.fillRect(-4,12,3,4); cx.fillRect(3,12,3,4);}
+  }
+  cx.restore();
+}
+function dibSierra(e){
+  const dx=e.x-cam, dy=e.y, ap= e.plasta>0 ? e.h*0.4 : e.h;
+  cx.fillStyle='#d6742c'; cx.fillRect(dx,dy+e.h-ap,20,ap);
+  cx.fillStyle='#9c9c9c'; cx.fillRect(dx+18,dy+e.h-ap+4,16,ap*0.45);
+  cx.fillStyle='#5f5f5f';
+  for(let k=0;k<4;k++) cx.fillRect(dx+18+k*4+((marco>>2)%2)*2, dy+e.h-ap+2, 2,3);
+  cx.fillStyle='#2b2b2b'; cx.fillRect(dx+3,dy+e.h-ap+3,4,4);
+}
+function dibTrampero(e){
+  const dx=e.x-cam, dy=e.y, ap= e.plasta>0 ? e.h*0.45 : e.h;
+  cx.fillStyle='#4d5a45'; cx.fillRect(dx+6,dy+e.h-ap,14,ap);
+  cx.fillStyle='#c9a37a'; cx.fillRect(dx+8,dy+e.h-ap-8,10,9);
+  cx.fillStyle='#3a3a3a'; cx.fillRect(dx+6,dy+e.h-ap-11,14,4);
+  cx.fillStyle='#7a5a33';
+  cx.beginPath(); cx.arc(dx+(e.dir>0?2:24),dy+e.h-ap+8,7,0,7); cx.fill();
+  const paso=((marco>>3)%2)*3;
+  cx.fillStyle='#2f2f2f'; cx.fillRect(dx+7+paso,dy+e.h-4,5,4); cx.fillRect(dx+15-paso,dy+e.h-4,5,4);
+}
+function dibujar(){
+  cx.setTransform(1,0,0,1,0,0);
+  if(!N || estado==='titulo'){ cx.fillStyle='#0a1f14'; cx.fillRect(0,0,W,H); return; }
+  cx.setTransform(Z,0,0,Z,0,0);
+  fondo();
+  cx.translate(0,-camY);
+  for(const d of decor){ const dx=d.x-cam; if(dx<-80||dx>VIS_W+80) continue;
+    if(d.tipo==='arbol') dibArbol(dx,d.alt,d.flor); else dibTocon(dx); }
+  for(const c of claros){ const dx=c.x-cam; if(dx<-120||dx>VIS_W+120) continue;
+    if(!c.plantado){
+      cx.fillStyle='rgba(90,64,40,.9)'; cx.beginPath(); cx.ellipse(dx+c.w/2,SUELO_Y-2,c.w/2,7,0,0,7); cx.fill();
+      cx.strokeStyle='#b58ad6'; cx.setLineDash([5,5]); cx.lineWidth=2;
+      cx.strokeRect(dx+c.w/2-13,SUELO_Y-30,26,26); cx.setLineDash([]);
+      const bx=dx+c.w/2;
+      cx.strokeStyle='#b58ad6'; cx.lineWidth=2; cx.lineCap='round'; cx.beginPath();
+      cx.moveTo(bx,SUELO_Y-6); cx.lineTo(bx,SUELO_Y-18);
+      cx.moveTo(bx,SUELO_Y-14); cx.quadraticCurveTo(bx-8,SUELO_Y-18,bx-7,SUELO_Y-24);
+      cx.moveTo(bx,SUELO_Y-16); cx.quadraticCurveTo(bx+8,SUELO_Y-20,bx+7,SUELO_Y-26);
+      cx.stroke();
+    } else {
+      const h=8+c.etapa*0.5;
+      cx.fillStyle='#7d7468'; cx.fillRect(dx+c.w/2-2,SUELO_Y-h,4,h);
+      cx.fillStyle='#3fae5a'; cx.beginPath(); cx.arc(dx+c.w/2,SUELO_Y-h-6,7+c.etapa*0.14,0,7); cx.fill();
+      cx.fillStyle='#b58ad6'; cx.fillRect(dx+c.w/2-8,SUELO_Y-h-2,4,3); cx.fillRect(dx+c.w/2+5,SUELO_Y-h-4,4,3);
+    }
+  }
+  for(const s of N.segs){ const dx=s[0]-cam; if(dx+s[1]<-20||dx>VIS_W+20) continue;
+    cx.fillStyle=N.tierra; cx.fillRect(dx,SUELO_Y,s[1],H-SUELO_Y);
+    cx.fillStyle=N.pasto; cx.fillRect(dx,SUELO_Y,s[1],10);
+    cx.fillStyle='rgba(0,0,0,.12)';
+    for(let x=dx+8;x<dx+s[1]-8;x+=34) cx.fillRect(x,SUELO_Y+20+((x|0)%3)*14,10,6);
+  }
+  for(const r of N.ramas){ const dx=r[0]-cam; if(dx+r[2]<-20||dx>VIS_W+20) continue;
+    cx.fillStyle='#6d5a3f'; cx.fillRect(dx,r[1],r[2],10);
+    cx.fillStyle=N.copa||'#3f8a46'; cx.fillRect(dx,r[1]-3,r[2],5);
+  }
+  // cavidades por registrar
+  for(const c of cavidades){ const dx=c.x-cam; if(dx<-40||dx>VIS_W+40) continue;
+    cx.fillStyle='#6d5a3f'; cx.fillRect(dx-11,c.y-16,22,46);
+    cx.fillStyle='#241a10'; cx.beginPath(); cx.ellipse(dx,c.y,7,10,0,0,7); cx.fill();
+    if(c.t){ cx.fillStyle='#57c26b'; cx.font='bold 13px "Courier New", monospace'; cx.textAlign='center';
+      cx.fillText('✓',dx,c.y+5); cx.textAlign='left';
+    } else {
+      cx.strokeStyle='#b58ad6'; cx.lineWidth=2; cx.setLineDash([4,4]);
+      const pul=3+Math.sin(marco*0.1)*2;
+      cx.beginPath(); cx.arc(dx,c.y,15+pul,0,7); cx.stroke(); cx.setLineDash([]);
+    }
+  }
+  for(const s of semillasNivel){ if(s.t) continue; const dx=s.x-cam; if(dx<-20||dx>VIS_W+20) continue;
+    const bob=Math.sin((marco+s.x)*0.08)*3;
+    cx.fillStyle='#8a5a33'; cx.beginPath(); cx.ellipse(dx,s.y+bob,6,8,0.35,0,7); cx.fill();
+    cx.fillStyle='#b98756'; cx.beginPath(); cx.ellipse(dx-1.5,s.y+bob-2,2,3.4,0.35,0,7); cx.fill();
+  }
+  dibMeta();
+  for(const e of enemigos){ if(!e.vivo) continue; const dx=e.x-cam; if(dx<-60||dx>VIS_W+60) continue;
+    if(e.tipo==='sierra') dibSierra(e); else dibTrampero(e); }
+  dibLapa(J.x-cam,J.y,J.cara,J.piso,J.planeo,J.inv,J.anim,!!N.pichon);
+  cx.font='bold 12px "Courier New", monospace'; cx.textAlign='center';
+  for(const f of flotantes){ cx.globalAlpha=Math.min(1,f.t/30); cx.fillStyle=f.col; cx.fillText(f.txt,f.x-cam,f.y); }
+  cx.globalAlpha=1; cx.textAlign='left';
+  cx.setTransform(1,0,0,1,0,0);
+  if(vertical) tableroHTML(); else hud();
+}
+function hud(){
+  cx.fillStyle='rgba(7,21,16,.55)'; cx.fillRect(0,0,W,58);
+  for(let k=0;k<vidasIni;k++){
+    const dx=20+k*30, act=k<vidas;
+    cx.globalAlpha=act?1:0.22;
+    cx.fillStyle='#45b04f'; cx.beginPath(); cx.arc(dx,26,9,0,7); cx.fill();
+    cx.fillStyle='#e0393c'; cx.fillRect(dx-6,14,12,4);
+    cx.fillStyle='#e8ded2'; cx.beginPath(); cx.arc(dx+3,26,4,0,7); cx.fill();
+    cx.fillStyle='#2b2b2b'; cx.fillRect(dx+6,24,5,4);
+    cx.globalAlpha=1;
+  }
+  const sx0=20+vidasIni*30+14;
+  cx.fillStyle='#8a5a33'; cx.beginPath(); cx.ellipse(sx0,26,6,8,0.35,0,7); cx.fill();
+  cx.fillStyle='#f2c76e'; cx.font='bold 15px "Courier New", monospace';
+  cx.fillText('×'+semillas+(N.requiere?('/'+N.requiere):''),sx0+12,31);
+  if(cavidades.length){
+    cx.fillStyle='#b58ad6'; cx.font='bold 11px "Courier New", monospace';
+    cx.fillText('nidos '+cavHalladas+'/'+cavidades.length,sx0+76,31);
+  } else if(claros.length){
+    cx.fillStyle='#b58ad6'; cx.font='bold 11px "Courier New", monospace';
+    cx.fillText('🌱 '+sembrados+' sembrados',sx0+76,31);
+  }
+  cx.fillStyle='#dcead9'; cx.font='bold 12px "Courier New", monospace'; cx.textAlign='center';
+  cx.fillText(N.nombre, W/2, 24);
+  cx.fillStyle='#9fd6ae'; cx.font='10px "Courier New", monospace';
+  cx.fillText(N.dens, W/2, 40); cx.textAlign='left';
+  const gx=W-78, gy=48, R=30;
+  [[0,0.4,'#e0555a'],[0.4,0.7,'#f2c76e'],[0.7,1,'#57c26b']].forEach(b=>{
+    cx.strokeStyle=b[2]; cx.lineWidth=7; cx.beginPath();
+    cx.arc(gx,gy,R,Math.PI+b[0]*Math.PI,Math.PI+b[1]*Math.PI); cx.stroke();
+  });
+  const ang=Math.PI+(integridad/100)*Math.PI;
+  cx.strokeStyle='#eef6ec'; cx.lineWidth=3; cx.beginPath();
+  cx.moveTo(gx,gy); cx.lineTo(gx+Math.cos(ang)*(R-4),gy+Math.sin(ang)*(R-4)); cx.stroke();
+  cx.fillStyle='#eef6ec'; cx.beginPath(); cx.arc(gx,gy,3,0,7); cx.fill();
+  cx.font='bold 12px "Courier New", monospace'; cx.textAlign='center';
+  cx.fillStyle=veredicto(integridad)[1]; cx.fillText(integridad, gx, gy-8);
+  cx.fillStyle='#9fd6ae'; cx.font='8px "Courier New", monospace';
+  cx.fillText('INTEGRIDAD', gx, gy+8); cx.textAlign='left';
+}
+// En vertical el lienzo es pequeño: el marcador va en HTML, a tamaño legible.
+let ultTablero='', ultAviso='';
+const T={vidas:document.getElementById('tVidas'), sem:document.getElementById('tSem'),
+         int:document.getElementById('tInt'), cap:document.getElementById('tCap'),
+         aviso:document.getElementById('tAviso')};
+function tableroHTML(){
+  const firma=vidas+'|'+vidasIni+'|'+semillas+'|'+integridad+'|'+nivelIdx+'|'+cavHalladas+'|'+sembrados;
+  if(firma!==ultTablero){
+    ultTablero=firma;
+    let v=''; for(let k=0;k<vidasIni;k++) v+='<i class="vida'+(k<vidas?'':' ida')+'"></i>';
+    T.vidas.innerHTML=v;
+    T.sem.textContent='◗ '+semillas+(N.requiere?('/'+N.requiere):'');
+    T.int.textContent=integridad;
+    T.int.style.color=veredicto(integridad)[1];
+    const extra = cavidades.length ? ' · nidos '+cavHalladas+'/'+cavidades.length
+                : (claros.length ? ' · '+sembrados+' sembrados' : '');
+    T.cap.textContent=N.nombre.replace(/^CAP\. \d+ · /,'')+extra;
+  }
+  const f=flotantes[flotantes.length-1];
+  const txt=f?f.txt:'';
+  if(txt!==ultAviso){ ultAviso=txt; T.aviso.textContent=txt; T.aviso.classList.toggle('ver',!!txt); }
+}
+function limpiarTablero(){ ultTablero=''; ultAviso=''; T.aviso.classList.remove('ver'); }
+
+function bucle(){
+  if(!document.hidden){ actualizar(); dibujar(); }
+  requestAnimationFrame(bucle);
+}
+ajustar();
+pantallaTitulo();
+bucle();
+})();
+</script>
+</body>
+</html>
